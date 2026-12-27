@@ -1,4 +1,4 @@
-# 双极管理器（DExplorer）
+# nq管理器（DExplorer）
 
 原生 Kotlin Android 双窗口资源管理器。无登录、无广告、无 VIP、无网络权限，所有文件和密钥操作均在本机完成。
 
@@ -15,8 +15,8 @@ APK 解包是资源/ZIP 级操作，不等同于完整 Apktool 或 Smali 反编�
 
 需要 JDK 17、Android SDK 35。
 
-```bash
-./gradlew testDebugUnitTest assembleRelease
+```猛击
+./gradlew测试调试单元测试汇编发布
 ```
 
 最低 Android 8.0（API 26）。共享存储管理需要用户主动授予“所有文件访问”权限，Android 系统保护目录仍可能受到平台限制。
