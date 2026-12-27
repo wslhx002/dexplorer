@@ -23,11 +23,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: 配置 Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: 安装 SDK 平台与构建工具
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: 准备 Android SDK
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ ! -d "$SDK" ]; then
+            echo "未找到 SDK：$SDK" >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "SDK 目录：$SDK"
+          ls "$SDK"
+          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
 
       - name: 缓存 Gradle
         uses: actions/cache@v4
@@ -46,12 +57,14 @@ jobs:
 
       - name: 校验签名与对齐
         run: |
+          set -e
           BT="$ANDROID_HOME/build-tools/35.0.0"
           APK=app/build/outputs/apk/release/app-release.apk
           "$BT/apksigner" verify --verbose "$APK"
           "$BT/zipalign" -c -P 16 4 "$APK"
-          cp "$APK" "DExplorer-${GITHUB_REF_NAME//\//-}.apk"
-          sha256sum DExplorer-*.apk | tee checksum.txt
+          NAME="DExplorer-${GITHUB_REF_NAME//\//-}.apk"
+          cp "$APK" "$NAME"
+          sha256sum "$NAME" | tee checksum.txt
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
