@@ -80,10 +80,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            DExplorer-*.apk checksum.txt \
-            --title "双极管理器 $GITHUB_REF_NAME" \
-            --notes "Android 8.0+ 双窗口资源管理器，本地离线运行，无登录、无广告、无网络权限。
+          set -e
+          NOTES="Android 8.0+ 双窗口资源管理器，本地离线运行，无登录、无广告、无网络权限。
 
           - 双窗口文件管理、跨窗口复制/移动、批量选择
           - ZIP 安全解压、文本编辑、图片查看、SHA-256 校验、回收站、存储分析
@@ -91,3 +89,14 @@ jobs:
           - AndroidKeyStore 本地密钥、APK v1/v2/v3 签名与校验
 
           本包使用 debug 签名，仅供安装测试。"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "Release 已存在，补传构建产物"
+            gh release upload "$GITHUB_REF_NAME" DExplorer-*.apk checksum.txt --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "双极管理器 $GITHUB_REF_NAME" --notes "$NOTES"
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              DExplorer-*.apk checksum.txt \
+              --title "双极管理器 $GITHUB_REF_NAME" \
+              --notes "$NOTES"
+          fi
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name'
