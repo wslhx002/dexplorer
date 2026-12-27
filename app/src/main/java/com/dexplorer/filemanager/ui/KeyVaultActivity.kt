@@ -73,7 +73,7 @@ class KeyVaultActivity : ToolActivity() {
 
     private fun export(key: KeyInfo) {
         lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { KeyStoreManager.exportCertificate(key.alias, File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "DExplorer/Certificates")) } }
+            val result = withContext(Dispatchers.IO) { runCatching { KeyStoreManager.exportCertificate(key.alias, File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "NQ/Certificates")) } }
             Toast.makeText(this@KeyVaultActivity, result.fold({ "证书已导出到 ${it.absolutePath}" }, { "导出失败：${it.message}" }), Toast.LENGTH_LONG).show()
         }
     }

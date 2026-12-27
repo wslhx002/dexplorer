@@ -42,7 +42,7 @@ class ApkDetailActivity : ToolActivity() {
         })
         page.addView(actionButton("校验 APK 签名") { verify() })
         page.addView(actionButton("备份安装包到下载目录") {
-            val destination = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "DExplorer/Backups")
+            val destination = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "NQ/Backups")
             runTask("正在备份 APK…", { ApkTool.extractApk(apk, destination) }, "备份完成")
         })
         page.addView(actionButton("调用系统安装器") { FileOpener.install(this, apk) })

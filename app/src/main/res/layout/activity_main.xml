@@ -10,50 +10,109 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="64dp"
+        android:minHeight="60dp"
+        app:contentInsetStartWithNavigation="0dp"
+        app:navigationIcon="@drawable/ic_menu"
         app:subtitleTextAppearance="@style/TextAppearance.Material3.BodySmall"
-        app:title="@string/app_name"
-        app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge" />
+        app:titleTextAppearance="@style/TextAppearance.Material3.TitleMedium" />
 
-    <com.google.android.material.button.MaterialButtonToggleGroup
-        android:id="@+id/paneSwitch"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="8dp"
-        app:singleSelection="true"
-        app:selectionRequired="true">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/leftPaneButton"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="窗口 1" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/rightPaneButton"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="窗口 2" />
-    </com.google.android.material.button.MaterialButtonToggleGroup>
-
-    <androidx.viewpager2.widget.ViewPager2
-        android:id="@+id/pager"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:orientation="horizontal">
 
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/bottomActions"
+        <FrameLayout
+            android:id="@+id/leftContainer"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="#22000000" />
+
+        <FrameLayout
+            android:id="@+id/rightContainer"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/navBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/paper"
-        app:itemIconTint="@color/accent"
-        app:itemTextColor="@color/accent"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/menu_file_actions" />
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingVertical="2dp">
+
+        <ImageButton
+            android:id="@+id/backButton"
+            style="@style/Widget.DExplorer.NavButton"
+            android:contentDescription="后退"
+            android:src="@drawable/ic_back" />
+
+        <ImageButton
+            android:id="@+id/forwardButton"
+            style="@style/Widget.DExplorer.NavButton"
+            android:contentDescription="前进"
+            android:src="@drawable/ic_forward" />
+
+        <ImageButton
+            android:id="@+id/addButton"
+            style="@style/Widget.DExplorer.NavButton"
+            android:contentDescription="新建"
+            android:src="@drawable/ic_add" />
+
+        <ImageButton
+            android:id="@+id/swapButton"
+            style="@style/Widget.DExplorer.NavButton"
+            android:contentDescription="交换两侧路径"
+            android:src="@drawable/ic_swap" />
+
+        <ImageButton
+            android:id="@+id/upNavButton"
+            style="@style/Widget.DExplorer.NavButton"
+            android:contentDescription="上一级"
+            android:src="@drawable/ic_arrow_up" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/selectionBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/accent_soft"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingVertical="4dp"
+        android:visibility="gone">
+
+        <Button
+            android:id="@+id/copyButton"
+            style="@style/Widget.DExplorer.ActionButton"
+            android:text="复制" />
+
+        <Button
+            android:id="@+id/moveButton"
+            style="@style/Widget.DExplorer.ActionButton"
+            android:text="移动" />
+
+        <Button
+            android:id="@+id/shareButton"
+            style="@style/Widget.DExplorer.ActionButton"
+            android:text="分享" />
+
+        <Button
+            android:id="@+id/deleteButton"
+            style="@style/Widget.DExplorer.ActionButton"
+            android:text="删除" />
+
+        <Button
+            android:id="@+id/moreButton"
+            style="@style/Widget.DExplorer.ActionButton"
+            android:text="更多" />
+    </LinearLayout>
 </LinearLayout>

@@ -40,7 +40,7 @@ class SettingsActivity : ToolActivity() {
         page.addView(actionButton("管理系统文件访问权限") { requestStoragePermission() })
         page.addView(actionButton("清理预览缓存") { clearCache() })
         page.addView(label("版本与许可", 18f, true).apply { setPadding(0, 40, 0, 0) })
-        page.addView(label("双极管理器 ${BuildConfig.VERSION_NAME}\n\n无 INTERNET 网络权限；文件、密钥和设置仅保留在本机。密钥由 AndroidKeyStore 保护，应用不提供私钥明文导出。\n\n本项目不采集使用数据，不包含广告、跟踪器、账号或付费功能。", 14f).apply { setPadding(0, 16, 0, 24); setLineSpacing(0f, 1.3f) })
+        page.addView(label("nq管理器 ${BuildConfig.VERSION_NAME}\n\n无 INTERNET 网络权限；文件、密钥和设置仅保留在本机。密钥由 AndroidKeyStore 保护，应用不提供私钥明文导出。\n\n本项目不采集使用数据，不包含广告、跟踪器、账号或付费功能。", 14f).apply { setPadding(0, 16, 0, 24); setLineSpacing(0f, 1.3f) })
         val scroll = ScrollView(this).apply { addView(page) }
         setToolContent("设置与权限", scroll, "本地优先 · 无网络权限")
         updatePermission()

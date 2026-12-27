@@ -62,16 +62,16 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           "$BT/apksigner" verify --verbose "$APK"
           "$BT/zipalign" -c -P 16 4 "$APK"
-          NAME="DExplorer-${GITHUB_REF_NAME//\//-}.apk"
+          NAME="NQ-${GITHUB_REF_NAME//\//-}.apk"
           cp "$APK" "$NAME"
           sha256sum "$NAME" | tee checksum.txt
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
-          name: DExplorer-apk
+          name: NQ-apk
           path: |
-            DExplorer-*.apk
+            NQ-*.apk
             checksum.txt
           retention-days: 30
 
@@ -81,9 +81,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          NOTES="Android 8.0+ 双窗口资源管理器，本地离线运行，无登录、无广告、无网络权限。
+          NOTES="Android 8.0+ 同屏双栏资源管理器，本地离线运行，无登录、无广告、无网络权限。
 
-          - 双窗口文件管理、跨窗口复制/移动、批量选择
+          - 左右同屏双栏、跨栏复制/移动、后退/前进、批量选择
           - ZIP 安全解压、文本编辑、图片查看、SHA-256 校验、回收站、存储分析
           - APK 信息 / 解包 / 重打包（资源级）、已安装应用提取
           - AndroidKeyStore 本地密钥、APK v1/v2/v3 签名与校验
@@ -91,12 +91,12 @@ jobs:
           本包使用 debug 签名，仅供安装测试。"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             echo "Release 已存在，补传构建产物"
-            gh release upload "$GITHUB_REF_NAME" DExplorer-*.apk checksum.txt --clobber
-            gh release edit "$GITHUB_REF_NAME" --title "双极管理器 $GITHUB_REF_NAME" --notes "$NOTES"
+            gh release upload "$GITHUB_REF_NAME" NQ-*.apk checksum.txt --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "nq管理器 $GITHUB_REF_NAME" --notes "$NOTES"
           else
             gh release create "$GITHUB_REF_NAME" \
-              DExplorer-*.apk checksum.txt \
-              --title "双极管理器 $GITHUB_REF_NAME" \
+              NQ-*.apk checksum.txt \
+              --title "nq管理器 $GITHUB_REF_NAME" \
               --notes "$NOTES"
           fi
           gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name'

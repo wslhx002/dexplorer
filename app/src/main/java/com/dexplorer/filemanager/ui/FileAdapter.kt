@@ -15,7 +15,8 @@ import java.io.File
 class FileAdapter(
     private val onOpen: (File) -> Unit,
     private val onMenu: (File, android.view.View) -> Unit,
-    private val onSelectionChanged: (Int) -> Unit
+    private val onSelectionChanged: (Int) -> Unit,
+    private val onActivate: () -> Unit = {}
 ) : RecyclerView.Adapter<FileAdapter.Holder>() {
     private var files: List<File> = emptyList()
     private val selected = linkedSetOf<String>()
@@ -79,9 +80,9 @@ class FileAdapter(
         holder.binding.selectedCheck.isChecked = isSelected
         holder.binding.card.isChecked = isSelected
         holder.binding.card.setCardBackgroundColor(holder.itemView.context.getColor(if (isSelected) R.color.accent_soft else R.color.paper))
-        holder.binding.card.setOnClickListener { if (hasSelection) toggle(file) else onOpen(file) }
-        holder.binding.card.setOnLongClickListener { toggle(file); true }
-        holder.binding.itemMenu.setOnClickListener { onMenu(file, it) }
+        holder.binding.card.setOnClickListener { onActivate(); if (hasSelection) toggle(file) else onOpen(file) }
+        holder.binding.card.setOnLongClickListener { onActivate(); toggle(file); true }
+        holder.binding.itemMenu.setOnClickListener { onActivate(); onMenu(file, it) }
     }
 
     class Holder(val binding: ItemFileBinding) : RecyclerView.ViewHolder(binding.root)

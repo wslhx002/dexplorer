@@ -46,7 +46,7 @@ class SignerActivity : ToolActivity() {
         page.addView(label("修改或重打包后的 APK 必须重新签名。保留原签名身份才能覆盖安装；不要删除你仍在使用的密钥。", 13f).apply { setPadding(0, 8, 0, 20) })
         inputPath = pathInput(page, "待签名 APK 绝对路径", initial ?: "")
         page.addView(actionButton("从系统文件选择器选择 APK") { picker.launch(arrayOf("application/vnd.android.package-archive", "application/zip", "*/*")) })
-        outputPath = pathInput(page, "输出目录", File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "DExplorer/Signed").absolutePath)
+        outputPath = pathInput(page, "输出目录", File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "NQ/Signed").absolutePath)
         keyButton = actionButton("选择签名密钥") { chooseKey() }
         page.addView(keyButton)
         page.addView(actionButton("生成新的本地密钥") { KeyVaultActivity.showGenerateDialog(this) { loadKeys() } })

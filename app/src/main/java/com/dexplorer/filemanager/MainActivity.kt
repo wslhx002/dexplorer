@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
 import android.view.Menu
-import android.widget.EditText
 import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -17,10 +16,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.fragment.app.Fragment
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
-import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.dexplorer.filemanager.core.AppPreferences
+import com.dexplorer.filemanager.core.Bookmark
 import com.dexplorer.filemanager.core.BookmarkStore
 import com.dexplorer.filemanager.core.FileOperations
 import com.dexplorer.filemanager.core.TrashManager
@@ -42,6 +41,7 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: AppPreferences
     private var permissionRequested = false
+    private var activeIndex = 0
 
     private val legacyPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         refreshPanes()
@@ -54,33 +54,48 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         prefs = AppPreferences(this)
+        activeIndex = savedInstanceState?.getInt("active") ?: 0
 
-        binding.toolbar.inflateMenu(R.menu.menu_main)
-        binding.toolbar.setOnMenuItemClickListener { item -> onMainMenu(item.itemId) }
-        binding.pager.adapter = PanePagerAdapter()
-        binding.pager.offscreenPageLimit = 2
-        binding.pager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                binding.paneSwitch.check(if (position == 0) R.id.leftPaneButton else R.id.rightPaneButton)
-                updateSubtitle()
-            }
-        })
-        binding.leftPaneButton.setOnClickListener { binding.pager.currentItem = 0 }
-        binding.rightPaneButton.setOnClickListener { binding.pager.currentItem = 1 }
-        binding.paneSwitch.check(R.id.leftPaneButton)
-        binding.bottomActions.setOnItemSelectedListener { item ->
-            dispatchBottomAction(item.itemId)
+        if (savedInstanceState == null) {
+            supportFragmentManager.beginTransaction()
+                .add(R.id.leftContainer, FilePaneFragment.newInstance(0), "pane_0")
+                .add(R.id.rightContainer, FilePaneFragment.newInstance(1), "pane_1")
+                .commit()
+        }
+
+        binding.toolbar.title = Environment.getExternalStorageDirectory().absolutePath
+        binding.toolbar.setNavigationOnClickListener { showMainMenu() }
+        binding.toolbar.inflateMenu(R.menu.menu_pane)
+        binding.toolbar.setOnMenuItemClickListener { item ->
+            activePane()?.handlePaneMenu(item.itemId, binding.toolbar)
             true
         }
-        binding.bottomActions.setOnItemReselectedListener { item -> dispatchBottomAction(item.itemId) }
+        binding.toolbar.setOnClickListener { activePane()?.showPathDialog() }
+
+        binding.backButton.setOnClickListener { activePane()?.goBack() }
+        binding.forwardButton.setOnClickListener { activePane()?.goForward() }
+        binding.addButton.setOnClickListener { activePane()?.showNewDialog() }
+        binding.swapButton.setOnClickListener { swapPanes() }
+        binding.upNavButton.setOnClickListener { activePane()?.navigateUp() }
+
+        binding.copyButton.setOnClickListener { transferSelection(false) }
+        binding.moveButton.setOnClickListener { transferSelection(true) }
+        binding.shareButton.setOnClickListener {
+            activePane()?.let {
+                if (it.selectedFiles().isEmpty()) toast("请先选择要分享的文件") else FileOpener.share(this, it.selectedFiles())
+            }
+        }
+        binding.deleteButton.setOnClickListener { deleteSelection() }
+        binding.moreButton.setOnClickListener { showSelectionMenu() }
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val pane = activePane()
                 when {
                     pane == null -> finish()
                     pane.clearSelection() -> Unit
+                    pane.goBack() -> Unit
                     pane.navigateUp() -> Unit
-                    binding.pager.currentItem != 0 -> binding.pager.currentItem = 0
                     else -> finish()
                 }
             }
@@ -88,34 +103,57 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
         if (!hasStorageAccess()) showPermissionExplanation()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("active", activeIndex)
+    }
+
     override fun onResume() {
         super.onResume()
         if (::binding.isInitialized) refreshPanes()
     }
 
-    private inner class PanePagerAdapter : FragmentStateAdapter(this@MainActivity) {
-        override fun getItemCount() = 2
-        override fun createFragment(position: Int): Fragment = FilePaneFragment.newInstance(position)
-    }
+    private fun pane(index: Int): FilePaneFragment? = supportFragmentManager.findFragmentByTag("pane_$index") as? FilePaneFragment
+    private fun activePane(): FilePaneFragment? = pane(activeIndex)
 
-    private fun pane(index: Int): FilePaneFragment? = supportFragmentManager.findFragmentByTag("f$index") as? FilePaneFragment
-    private fun activePane(): FilePaneFragment? = pane(binding.pager.currentItem)
     override fun paneDirectory(index: Int): File? = pane(index)?.currentDirectory()
     override fun otherPaneDirectory(index: Int): File? = paneDirectory(1 - index)
 
-    override fun onPaneStateChanged(index: Int) {
-        if (index == binding.pager.currentItem) updateSubtitle()
+    override fun onPaneActivated(index: Int) {
+        if (activeIndex == index) return
+        activeIndex = index
+        updateIndicators()
+        updateHeader()
     }
 
-    private fun updateSubtitle() {
-        if (!::binding.isInitialized) return
-        val pane = activePane()
-        val selected = pane?.selectionCount() ?: 0
-        binding.toolbar.subtitle = if (selected > 0) "窗口 ${binding.pager.currentItem + 1} · 已选 $selected 项" else "窗口 ${binding.pager.currentItem + 1} · ${pane?.currentDirectory()?.name ?: "本地存储"}"
-        listOf(binding.leftPaneButton to 0, binding.rightPaneButton to 1).forEach { (button, index) ->
-            val count = pane(index)?.selectionCount() ?: 0
-            button.text = if (count > 0) "窗口 ${index + 1} · $count 项" else "窗口 ${index + 1}"
-        }
+    override fun onPaneStateChanged(index: Int) {
+        updateIndicators()
+        updateHeader()
+        val selected = pane(0)?.selectionCount() ?: 0
+        val selectedRight = pane(1)?.selectionCount() ?: 0
+        binding.selectionBar.isVisible = selected + selectedRight > 0
+        binding.navBar.isVisible = selected + selectedRight == 0
+    }
+
+    private fun updateIndicators() {
+        pane(0)?.setActive(activeIndex == 0)
+        pane(1)?.setActive(activeIndex == 1)
+    }
+
+    private fun updateHeader() {
+        val pane = activePane() ?: return
+        val selected = pane.selectionCount()
+        binding.toolbar.title = pane.displayPath()
+        binding.toolbar.subtitle = if (selected > 0) "已选 $selected 项 · ${pane.statsText()}" else pane.statsText()
+    }
+
+    private fun swapPanes() {
+        val left = pane(0)?.currentDirectory() ?: return
+        val right = pane(1)?.currentDirectory() ?: return
+        if (left == right) { toast("两侧已在同一目录"); return }
+        pane(0)?.navigateTo(right)
+        pane(1)?.navigateTo(left)
+        updateHeader()
     }
 
     override fun refreshPane(index: Int) { pane(index)?.refresh() }
@@ -123,6 +161,13 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
 
     override fun openFile(file: File) = FileOpener.open(this, file)
     override fun openFileWith(file: File) = FileOpener.openWith(this, file)
+
+    private fun showMainMenu() {
+        val popup = PopupMenu(this, binding.toolbar)
+        popup.inflate(R.menu.menu_main)
+        popup.setOnMenuItemClickListener { item -> onMainMenu(item.itemId) }
+        popup.show()
+    }
 
     private fun onMainMenu(id: Int): Boolean {
         when (id) {
@@ -140,18 +185,6 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
         return true
     }
 
-    private fun dispatchBottomAction(itemId: Int) {
-        when (itemId) {
-            R.id.action_copy -> transferSelection(false)
-            R.id.action_move -> transferSelection(true)
-            R.id.action_share -> activePane()?.let {
-                if (it.selectedFiles().isEmpty()) toast("请先选择要分享的文件") else FileOpener.share(this, it.selectedFiles())
-            }
-            R.id.action_delete -> deleteSelection()
-            R.id.action_more -> showSelectionMenu()
-        }
-    }
-
     private fun transferSelection(move: Boolean) {
         val sourcePane = activePane() ?: return
         val sources = sourcePane.selectedFiles()
@@ -159,9 +192,9 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
             toast("请先长按选择文件或文件夹")
             return
         }
-        val destination = otherPaneDirectory(binding.pager.currentItem)
+        val destination = otherPaneDirectory(activeIndex)
         if (destination == null || !destination.isDirectory) {
-            toast("另一窗口目录不可用")
+            toast("另一侧目录不可用")
             return
         }
         val progress = progressDialog(if (move) "正在移动…" else "正在复制…")
@@ -174,7 +207,7 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
             progress.dismiss()
             sourcePane.clearSelection()
             refreshPanes()
-            toast(result.fold({ "已${if (move) "移动" else "复制"} ${sources.size} 项到另一窗口" }, { "操作未完成：${it.message}" }))
+            toast(result.fold({ "已${if (move) "移动" else "复制"} ${sources.size} 项到另一侧" }, { "操作未完成：${it.message}" }))
         }
     }
 
@@ -208,7 +241,7 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
         val pane = activePane() ?: return
         val files = pane.selectedFiles()
         if (files.isEmpty()) { toast("请先长按选择项目"); return }
-        val popup = PopupMenu(this, binding.bottomActions)
+        val popup = PopupMenu(this, binding.moreButton)
         popup.menu.add(Menu.NONE, 100, Menu.NONE, "全部压缩为一个 ZIP")
         if (files.size == 1) popup.menu.add(Menu.NONE, 101, Menu.NONE, "重命名")
         popup.menu.add(Menu.NONE, 102, Menu.NONE, "复制完整路径")
@@ -267,7 +300,10 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
 
     private fun showBookmarks() {
         val store = BookmarkStore(this)
-        val defaults = listOf(com.dexplorer.filemanager.core.Bookmark("内部存储", Environment.getExternalStorageDirectory().absolutePath), com.dexplorer.filemanager.core.Bookmark("下载", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath))
+        val defaults = listOf(
+            Bookmark("内部存储", Environment.getExternalStorageDirectory().absolutePath),
+            Bookmark("下载", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath)
+        )
         val bookmarks = defaults + store.all()
         AlertDialog.Builder(this).setTitle("收藏与快捷目录")
             .setItems(bookmarks.map { "${it.name}\n${it.path}" }.toTypedArray()) { _, which ->
@@ -292,7 +328,7 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
         if (permissionRequested) return
         permissionRequested = true
         AlertDialog.Builder(this).setTitle("授予本地文件访问权限")
-            .setMessage("双极管理器完全离线运行。为管理共享存储中的文件，需要“所有文件访问”权限；拒绝后仍可使用应用私有目录。\n\n应用没有网络权限，不会上传任何文件。")
+            .setMessage("nq管理器完全离线运行。为管理共享存储中的文件，需要“所有文件访问”权限；拒绝后仍可使用应用私有目录。\n\n应用没有网络权限，不会上传任何文件。")
             .setCancelable(false).setNegativeButton("暂不授权") { _, _ -> permissionRequested = false }
             .setPositiveButton("去授权") { _, _ ->
                 permissionRequested = false
@@ -304,8 +340,8 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
     }
 
     private fun showAbout() {
-        AlertDialog.Builder(this).setTitle("双极管理器 1.0.0")
-            .setMessage("为爱发电，永久无账号、无 VIP、无广告、无网络权限。\n\n双窗口文件管理 · 批量复制/移动 · ZIP 解压缩 · 文本编辑 · 图片查看 · APK 解包/重打包 · 安装包提取 · 本地 AndroidKeyStore 密钥 · APK v1/v2/v3 签名与校验 · 回收站 · 存储分析。\n\nAPK 解包采用 ZIP 资源级解包，不等同于完整 Smali 反编译。修改后需重新打包并签名才能安装；覆盖安装还需与原应用签名一致。\n\n所有操作均由你主动触发。删除、签名和安装前请保留备份。")
+        AlertDialog.Builder(this).setTitle("nq管理器 1.1.0")
+            .setMessage("为爱发电，永久无账号、无 VIP、无广告、无网络权限。\n\n同屏双栏文件管理 · 跨栏复制/移动 · 后退/前进 · ZIP 解压缩 · 文本编辑 · 图片查看 · APK 解包/重打包 · 安装包提取 · 本地 AndroidKeyStore 密钥 · APK v1/v2/v3 签名与校验 · 回收站 · 存储分析。\n\nAPK 解包采用 ZIP 资源级解包，不等同于完整 Smali 反编译。修改后需重新打包并签名才能安装；覆盖安装还需与原应用签名一致。\n\n所有操作均由你主动触发。删除、签名和安装前请保留备份。")
             .setPositiveButton("知道了", null).show()
     }
 

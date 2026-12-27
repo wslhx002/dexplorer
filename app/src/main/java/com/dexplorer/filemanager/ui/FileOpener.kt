@@ -47,7 +47,7 @@ object FileOpener {
 
     fun install(context: Context, file: File) {
         if (android.os.Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-            Toast.makeText(context, "请先允许双极管理器安装未知应用，然后再次点按安装", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "请先允许 nq管理器安装未知应用，然后再次点按安装", Toast.LENGTH_LONG).show()
             context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
             return
         }

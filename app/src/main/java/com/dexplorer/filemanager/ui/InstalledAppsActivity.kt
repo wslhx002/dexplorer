@@ -106,7 +106,7 @@ class InstalledAppsActivity : ToolActivity() {
                 runCatching {
                     val label = packageManager.getApplicationLabel(app).toString().replace(Regex("[\\\\/:*?\"<>|]"), "_")
                     val version = runCatching { packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "unknown"
-                    val destinationRoot = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "DExplorer/Extracted")
+                    val destinationRoot = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "NQ/Extracted")
                     destinationRoot.mkdirs()
                     val sources = listOf(app.publicSourceDir) + (app.splitPublicSourceDirs?.toList() ?: emptyList())
                     if (sources.size == 1) {

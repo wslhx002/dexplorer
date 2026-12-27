@@ -7,7 +7,6 @@ import android.os.Environment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.PopupMenu
 import android.widget.Toast
@@ -36,6 +35,7 @@ class FilePaneFragment : Fragment() {
         fun paneDirectory(index: Int): File?
         fun otherPaneDirectory(index: Int): File?
         fun onPaneStateChanged(index: Int)
+        fun onPaneActivated(index: Int)
         fun refreshPane(index: Int)
         fun refreshPanes()
         fun openFile(file: File)
@@ -50,7 +50,9 @@ class FilePaneFragment : Fragment() {
     private lateinit var adapter: FileAdapter
     private var directory: File? = null
     private var loadJob: Job? = null
-    private var searchResults = false
+    private var stats = ""
+    private val backStack = ArrayDeque<String>()
+    private val forwardStack = ArrayDeque<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,14 +73,13 @@ class FilePaneFragment : Fragment() {
         adapter = FileAdapter(
             onOpen = ::open,
             onMenu = ::showItemMenu,
-            onSelectionChanged = { host.onPaneStateChanged(index) }
+            onSelectionChanged = { host.onPaneStateChanged(index) },
+            onActivate = { host.onPaneActivated(index) }
         )
         binding.fileList.layoutManager = LinearLayoutManager(requireContext())
         binding.fileList.adapter = adapter
-        binding.fileList.setHasFixedSize(false)
-        binding.upButton.setOnClickListener { navigateUp() }
-        binding.pathContainer.setOnClickListener { showPathDialog() }
-        binding.paneMenuButton.setOnClickListener { showPaneMenu(it) }
+        binding.root.setOnClickListener { host.onPaneActivated(index) }
+        binding.emptyState.setOnClickListener { host.onPaneActivated(index) }
         refresh()
     }
 
@@ -96,6 +97,15 @@ class FilePaneFragment : Fragment() {
     fun currentDirectory(): File? = directory
     fun selectedFiles(): List<File> = if (::adapter.isInitialized) adapter.selectedFiles else emptyList()
     fun selectionCount(): Int = selectedFiles().size
+    fun displayPath(): String = directory?.absolutePath ?: ""
+    fun statsText(): String = stats
+
+    fun setActive(active: Boolean) {
+        if (_binding == null) return
+        binding.activeIndicator.setBackgroundColor(
+            if (active) requireContext().getColor(R.color.accent) else requireContext().getColor(android.R.color.transparent)
+        )
+    }
 
     fun clearSelection(): Boolean {
         if (!::adapter.isInitialized || !adapter.hasSelection) return false
@@ -103,13 +113,33 @@ class FilePaneFragment : Fragment() {
         return true
     }
 
-    fun navigateTo(file: File) {
+    fun navigateTo(file: File) = navigateTo(file, true)
+
+    private fun navigateTo(file: File, recordHistory: Boolean) {
         if (!file.isDirectory) return
+        val previous = directory
+        if (recordHistory && previous != null && previous.absolutePath != file.absolutePath) {
+            backStack.addLast(previous.absolutePath)
+            forwardStack.clear()
+        }
         directory = file
         prefs.savePanePath(index, file.absolutePath)
-        searchResults = false
         clearSelection()
         refresh()
+    }
+
+    fun goBack(): Boolean {
+        val target = backStack.removeLastOrNull() ?: return false
+        directory?.let { forwardStack.addLast(it.absolutePath) }
+        navigateTo(File(target), false)
+        return true
+    }
+
+    fun goForward(): Boolean {
+        val target = forwardStack.removeLastOrNull() ?: return false
+        directory?.let { backStack.addLast(it.absolutePath) }
+        navigateTo(File(target), false)
+        return true
     }
 
     fun navigateUp(): Boolean {
@@ -135,18 +165,14 @@ class FilePaneFragment : Fragment() {
             if (_binding == null) return@launch
             result.onSuccess { files ->
                 adapter.submit(files)
-                binding.pathText.text = current.absolutePath
-                val free = formatSize(current.freeSpace)
-                val total = formatSize(current.totalSpace)
-                binding.storageText.text = "${files.size} 项 · 可用 $free / $total"
+                stats = storageStats(current, files)
                 binding.emptyState.isVisible = files.isEmpty()
                 binding.fileList.isVisible = files.isNotEmpty()
                 binding.emptyTitle.text = "这里空空如也"
-                binding.emptyMessage.text = "可通过目录菜单新建文件或文件夹"
+                binding.emptyMessage.text = "通过底部 + 新建文件或文件夹"
             }.onFailure { error ->
                 adapter.submit(emptyList())
-                binding.pathText.text = current.absolutePath
-                binding.storageText.text = "目录不可用"
+                stats = "目录不可用"
                 binding.emptyState.isVisible = true
                 binding.fileList.isVisible = false
                 binding.emptyTitle.text = "无法读取此目录"
@@ -154,6 +180,12 @@ class FilePaneFragment : Fragment() {
             }
             host.onPaneStateChanged(index)
         }
+    }
+
+    private fun storageStats(dir: File, files: List<File>): String {
+        val folders = files.count { it.isDirectory }
+        val documents = files.size - folders
+        return "文件夹:$folders 文件:$documents 储存:${formatSize(dir.freeSpace)}/${formatSize(dir.totalSpace)}"
     }
 
     private fun sort(files: List<File>): List<File> {
@@ -167,30 +199,32 @@ class FilePaneFragment : Fragment() {
     }
 
     private fun open(file: File) {
+        host.onPaneActivated(index)
         if (file.isDirectory) navigateTo(file) else host.openFile(file)
     }
 
-    private fun showPaneMenu(anchor: View) {
+    fun showPaneMenu(anchor: View) {
         val popup = PopupMenu(requireContext(), anchor)
         popup.inflate(R.menu.menu_pane)
         popup.menu.findItem(R.id.action_hidden).title = if (prefs.showHidden) "隐藏点文件" else "显示点文件"
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.action_root -> showRoots()
-                R.id.action_jump -> showPathDialog()
-                R.id.action_search -> showSearchDialog()
-                R.id.action_new_folder -> showInput("新建文件夹", "文件夹名称") { create(it, true) }
-                R.id.action_new_file -> showInput("新建文本文件", "例如 notes.txt") { create(it, false) }
-                R.id.action_sort -> showSortDialog()
-                R.id.action_hidden -> { prefs.showHidden = !prefs.showHidden; refresh() }
-                R.id.action_select_all -> adapter.selectAll()
-                R.id.action_invert -> adapter.invertSelection()
-                R.id.action_sync -> host.otherPaneDirectory(index)?.let(::navigateTo) ?: toast("另一窗口目录不可用")
-                R.id.action_refresh -> refresh()
-            }
-            true
-        }
+        popup.setOnMenuItemClickListener { item -> handlePaneMenu(item.itemId, anchor); true }
         popup.show()
+    }
+
+    fun handlePaneMenu(itemId: Int, anchor: View) {
+        when (itemId) {
+            R.id.action_root -> showRoots()
+            R.id.action_jump -> showPathDialog()
+            R.id.action_search -> showSearchDialog()
+            R.id.action_new_folder -> showInput("新建文件夹", "文件夹名称") { create(it, true) }
+            R.id.action_new_file -> showInput("新建文本文件", "例如 notes.txt") { create(it, false) }
+            R.id.action_sort -> showSortDialog()
+            R.id.action_hidden -> { prefs.showHidden = !prefs.showHidden; refresh() }
+            R.id.action_select_all -> adapter.selectAll()
+            R.id.action_invert -> adapter.invertSelection()
+            R.id.action_sync -> host.otherPaneDirectory(index)?.let(::navigateTo) ?: toast("另一侧目录不可用")
+            R.id.action_refresh -> refresh()
+        }
     }
 
     private fun showRoots() {
@@ -206,7 +240,7 @@ class FilePaneFragment : Fragment() {
             .setNegativeButton("取消", null).show()
     }
 
-    private fun showPathDialog() {
+    fun showPathDialog() {
         showInput("跳转到路径", "输入绝对路径", directory?.absolutePath ?: "") { path ->
             val target = File(path)
             if (target.isDirectory) navigateTo(target) else toast("目录不存在：$path")
@@ -253,18 +287,18 @@ class FilePaneFragment : Fragment() {
                 sort(output)
             }
             if (_binding == null) return@launch
-            searchResults = true
             adapter.submit(results)
-            binding.pathText.text = "搜索：$query"
-            binding.storageText.text = "最多显示 500 项 · 找到 ${results.size} 项"
+            stats = "搜索“$query” · 找到 ${results.size} 项"
             binding.emptyState.isVisible = results.isEmpty()
             binding.fileList.isVisible = results.isNotEmpty()
             binding.emptyTitle.text = "没有匹配结果"
             binding.emptyMessage.text = "换个关键词试试"
+            host.onPaneStateChanged(index)
         }
     }
 
     fun showNewDialog() {
+        host.onPaneActivated(index)
         AlertDialog.Builder(requireContext()).setTitle("在当前目录新建").setItems(arrayOf("文件夹", "空白文本文件")) { _, which ->
             showInput(if (which == 0) "新建文件夹" else "新建文本文件", if (which == 0) "文件夹名称" else "例如 notes.txt") { create(it, which == 0) }
         }.setNegativeButton("取消", null).show()
@@ -282,6 +316,7 @@ class FilePaneFragment : Fragment() {
     }
 
     private fun showItemMenu(file: File, anchor: View) {
+        host.onPaneActivated(index)
         val popup = PopupMenu(requireContext(), anchor)
         popup.inflate(R.menu.menu_file_item)
         popup.menu.findItem(R.id.action_extract).isVisible = file.isFile && (file.extension.lowercase() in archiveExtensions || file.extension.equals("apk", true))
