@@ -1,0 +1,80 @@
+name: Android Build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: 构建 APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 配置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 配置 Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 安装 SDK 平台与构建工具
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: 缓存 Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: 单元测试
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
+      - name: 构建 Release APK
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: 校验签名与对齐
+        run: |
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$BT/apksigner" verify --verbose "$APK"
+          "$BT/zipalign" -c -P 16 4 "$APK"
+          cp "$APK" "DExplorer-${GITHUB_REF_NAME//\//-}.apk"
+          sha256sum DExplorer-*.apk | tee checksum.txt
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: DExplorer-apk
+          path: |
+            DExplorer-*.apk
+            checksum.txt
+          retention-days: 30
+
+      - name: 发布 Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            DExplorer-*.apk checksum.txt \
+            --title "双极管理器 $GITHUB_REF_NAME" \
+            --notes "Android 8.0+ 双窗口资源管理器，本地离线运行，无登录、无广告、无网络权限。
+
+          - 双窗口文件管理、跨窗口复制/移动、批量选择
+          - ZIP 安全解压、文本编辑、图片查看、SHA-256 校验、回收站、存储分析
+          - APK 信息 / 解包 / 重打包（资源级）、已安装应用提取
+          - AndroidKeyStore 本地密钥、APK v1/v2/v3 签名与校验
+
+          本包使用 debug 签名，仅供安装测试。"
