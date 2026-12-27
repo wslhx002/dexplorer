@@ -1,0 +1,11 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/action_new" android:title="新建文件 / 文件夹" app:showAsAction="never" />
+    <item android:id="@+id/action_bookmarks" android:title="收藏与快捷目录" app:showAsAction="never" />
+    <item android:id="@+id/action_apps" android:title="安装包提取" app:showAsAction="never" />
+    <item android:id="@+id/action_signer" android:title="APK 签名工具" app:showAsAction="never" />
+    <item android:id="@+id/action_keys" android:title="本地密钥库" app:showAsAction="never" />
+    <item android:id="@+id/action_storage" android:title="存储分析" app:showAsAction="never" />
+    <item android:id="@+id/action_trash" android:title="回收站" app:showAsAction="never" />
+    <item android:id="@+id/action_settings" android:title="设置与权限" app:showAsAction="never" />
+    <item android:id="@+id/action_about" android:title="关于 / 功能说明" app:showAsAction="never" />
+</menu>

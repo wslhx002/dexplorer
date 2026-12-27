@@ -1,0 +1,13 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/action_root" android:title="内部存储根目录" />
+    <item android:id="@+id/action_jump" android:title="跳转到路径…" />
+    <item android:id="@+id/action_search" android:title="在当前目录搜索…" />
+    <item android:id="@+id/action_new_folder" android:title="新建文件夹" />
+    <item android:id="@+id/action_new_file" android:title="新建文本文件" />
+    <item android:id="@+id/action_sort" android:title="排序方式" />
+    <item android:id="@+id/action_hidden" android:title="显示 / 隐藏点文件" />
+    <item android:id="@+id/action_select_all" android:title="全选" />
+    <item android:id="@+id/action_invert" android:title="反选" />
+    <item android:id="@+id/action_sync" android:title="同步到另一窗口路径" />
+    <item android:id="@+id/action_refresh" android:title="刷新" />
+</menu>

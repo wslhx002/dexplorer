@@ -1,0 +1,6 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/action_save" android:title="保存" app:showAsAction="always" />
+    <item android:id="@+id/action_find" android:title="查找" app:showAsAction="never" />
+    <item android:id="@+id/action_wrap" android:title="切换自动换行" app:showAsAction="never" />
+    <item android:id="@+id/action_save_as" android:title="另存为…" app:showAsAction="never" />
+</menu>

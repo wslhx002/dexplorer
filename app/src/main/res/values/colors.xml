@@ -1,0 +1,8 @@
+<resources>
+    <color name="ink">#FF17232B</color>
+    <color name="paper">#FFF5F3ED</color>
+    <color name="accent">#FF116D63</color>
+    <color name="accent_soft">#FFD5E9E2</color>
+    <color name="orange">#FFE56B45</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
