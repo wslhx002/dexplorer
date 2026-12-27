@@ -69,15 +69,10 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
         binding.rightPaneButton.setOnClickListener { binding.pager.currentItem = 1 }
         binding.paneSwitch.check(R.id.leftPaneButton)
         binding.bottomActions.setOnItemSelectedListener { item ->
-            when (item.itemId) {
-                R.id.action_copy -> transferSelection(false)
-                R.id.action_move -> transferSelection(true)
-                R.id.action_share -> activePane()?.let { FileOpener.share(this, it.selectedFiles()) }
-                R.id.action_delete -> deleteSelection()
-                R.id.action_more -> showSelectionMenu()
-            }
+            dispatchBottomAction(item.itemId)
             true
         }
+        binding.bottomActions.setOnItemReselectedListener { item -> dispatchBottomAction(item.itemId) }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val pane = activePane()
@@ -98,7 +93,7 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
         if (::binding.isInitialized) refreshPanes()
     }
 
-    private inner class PanePagerAdapter : FragmentStateAdapter(this) {
+    private inner class PanePagerAdapter : FragmentStateAdapter(this@MainActivity) {
         override fun getItemCount() = 2
         override fun createFragment(position: Int): Fragment = FilePaneFragment.newInstance(position)
     }
@@ -143,6 +138,18 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
             else -> return false
         }
         return true
+    }
+
+    private fun dispatchBottomAction(itemId: Int) {
+        when (itemId) {
+            R.id.action_copy -> transferSelection(false)
+            R.id.action_move -> transferSelection(true)
+            R.id.action_share -> activePane()?.let {
+                if (it.selectedFiles().isEmpty()) toast("请先选择要分享的文件") else FileOpener.share(this, it.selectedFiles())
+            }
+            R.id.action_delete -> deleteSelection()
+            R.id.action_more -> showSelectionMenu()
+        }
     }
 
     private fun transferSelection(move: Boolean) {
@@ -202,11 +209,11 @@ class MainActivity : AppCompatActivity(), FilePaneFragment.Host {
         val files = pane.selectedFiles()
         if (files.isEmpty()) { toast("请先长按选择项目"); return }
         val popup = PopupMenu(this, binding.bottomActions)
-        popup.menu.add("全部压缩为一个 ZIP").itemId = 100
-        if (files.size == 1) popup.menu.add("重命名").itemId = 101
-        popup.menu.add("复制完整路径").itemId = 102
-        popup.menu.add("计算 SHA-256").itemId = 103
-        popup.menu.add("取消选择").itemId = 104
+        popup.menu.add(Menu.NONE, 100, Menu.NONE, "全部压缩为一个 ZIP")
+        if (files.size == 1) popup.menu.add(Menu.NONE, 101, Menu.NONE, "重命名")
+        popup.menu.add(Menu.NONE, 102, Menu.NONE, "复制完整路径")
+        popup.menu.add(Menu.NONE, 103, Menu.NONE, "计算 SHA-256")
+        popup.menu.add(Menu.NONE, 104, Menu.NONE, "取消选择")
         popup.setOnMenuItemClickListener {
             when (it.itemId) {
                 100 -> compressSelection(files)

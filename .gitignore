@@ -1,5 +1,7 @@
 *.iml
 .gradle/
+.kotlin/
+.android-sdk/
 /local.properties
 /.idea/
 .DS_Store

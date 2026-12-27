@@ -1,5 +1,6 @@
 package com.dexplorer.filemanager.apk
 
+import com.dexplorer.filemanager.core.FileOperations
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -41,11 +42,12 @@ object ZipBrowser {
         ZipFile(archive).use { zip ->
             val entry = zip.getEntry(entryName)
                 ?: throw NoSuchElementException("ZIP 条目不存在：$entryName")
-            val output = safeEntryFile(destinationDir, entry.name)
+            val safeOutput = safeEntryFile(destinationDir, entry.name)
             if (entry.isDirectory) {
-                ensureDirectory(output)
-                return output
+                ensureDirectory(safeOutput)
+                return safeOutput
             }
+            val output = FileOperations.uniqueFile(safeOutput)
             output.parentFile?.let { ensureDirectory(it) }
             var completed = false
             try {

@@ -35,6 +35,16 @@ class ZipBrowserTest {
         assertEquals("offline", output.readText())
     }
 
+    @Test fun `single entry extraction never overwrites existing content`() {
+        val file = archive()
+        val outputDir = temp.newFolder("output")
+        File(outputDir, "assets").mkdirs()
+        File(outputDir, "assets/note.txt").writeText("keep")
+        val output = ZipBrowser.extractEntry(file, "assets/note.txt", outputDir)
+        assertEquals("offline", output.readText())
+        assertEquals("keep", File(outputDir, "assets/note.txt").readText())
+    }
+
     @Test fun `rejects entries outside output directory`() {
         val file = temp.newFile("unsafe.zip")
         ZipOutputStream(file.outputStream()).use { zip ->

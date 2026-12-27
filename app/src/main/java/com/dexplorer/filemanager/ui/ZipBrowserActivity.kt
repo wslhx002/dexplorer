@@ -76,7 +76,7 @@ class ZipBrowserActivity : ToolActivity() {
         }
     }
 
-    private fun showEntries(items: List<ZipBrowser.ZipEntryInfo>) {
+    private fun showEntries(items: List<ZipEntryInfo>) {
         status.text = "${entries.size} 个条目 · 点按预览，长按单独提取${if (items.size != entries.size) " · 筛选 ${items.size} 项" else ""}"
         adapter.submit(items.take(10000).map { SimpleRow(it.name, it.name, if (it.isDirectory) "目录" else "${formatSize(it.size)} · 压缩后 ${formatSize(it.compressedSize)}", formatTime(it.time).substringBefore(' ')) })
     }

@@ -93,7 +93,7 @@ class EditorActivity : ToolActivity() {
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    if (target == file && file.exists() && file.length() > 0) file.copyTo(File(file.parentFile, "${file.name}.bak"), overwrite = true)
+                    if (target == file && file.exists() && file.length() > 0) file.copyTo(FileOperations.uniqueFile(File(file.parentFile, "${file.name}.bak")))
                     target.writeText(text)
                 }
             }

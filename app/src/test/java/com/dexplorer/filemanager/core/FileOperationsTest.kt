@@ -57,6 +57,13 @@ class FileOperationsTest {
         assertEquals("A", File(destination, "nested/a.txt").readText())
     }
 
+    @Test fun `moving into the same directory is a no op`() {
+        val source = temp.newFile("same.txt").apply { writeText("same") }
+        val result = FileOperations.moveRecursively(source, temp.root)
+        assertEquals(source.absolutePath, result.absolutePath)
+        assertEquals("same", source.readText())
+    }
+
     @Test fun `sha256 matches known value`() {
         val source = temp.newFile("hash.txt").apply { writeText("abc") }
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", FileOperations.sha256(source))

@@ -1,6 +1,5 @@
 package com.dexplorer.filemanager.ui
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -35,14 +34,14 @@ object FileOpener {
     }
 
     fun openWith(context: Context, file: File) {
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri(context, file), mimeType(file))
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
         try {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri(context, file), mimeType(file))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             context.startActivity(Intent.createChooser(intent, "打开 ${file.name}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "没有可打开此文件的应用", Toast.LENGTH_SHORT).show()
+        } catch (error: Exception) {
+            Toast.makeText(context, "无法打开此路径：${error.message ?: "没有可用应用或授权"}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -52,11 +51,15 @@ object FileOpener {
             context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
             return
         }
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri(context, file), "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri(context, file), "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (error: Exception) {
+            Toast.makeText(context, "无法调用系统安装器：${error.message}", Toast.LENGTH_LONG).show()
         }
-        try { context.startActivity(intent) } catch (_: ActivityNotFoundException) { Toast.makeText(context, "系统安装器不可用", Toast.LENGTH_LONG).show() }
     }
 
     fun share(context: Context, files: List<File>) {
@@ -65,18 +68,22 @@ object FileOpener {
             Toast.makeText(context, "文件夹暂不支持系统分享", Toast.LENGTH_SHORT).show()
             return
         }
-        val intent = if (documents.size == 1) {
-            Intent(Intent.ACTION_SEND).apply {
-                type = mimeType(documents.first())
-                putExtra(Intent.EXTRA_STREAM, uri(context, documents.first()))
+        try {
+            val intent = if (documents.size == 1) {
+                Intent(Intent.ACTION_SEND).apply {
+                    type = mimeType(documents.first())
+                    putExtra(Intent.EXTRA_STREAM, uri(context, documents.first()))
+                }
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                    type = "*/*"
+                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(documents.map { uri(context, it) }))
+                }
             }
-        } else {
-            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                type = "*/*"
-                putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(documents.map { uri(context, it) }))
-            }
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(Intent.createChooser(intent, "分享 ${documents.size} 个文件"))
+        } catch (error: Exception) {
+            Toast.makeText(context, "分享失败：${error.message ?: "路径或授权不可用"}", Toast.LENGTH_LONG).show()
         }
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(intent, "分享 ${documents.size} 个文件"))
     }
 }

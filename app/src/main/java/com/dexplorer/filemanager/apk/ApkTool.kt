@@ -11,8 +11,11 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.FilterOutputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -174,7 +177,8 @@ object ApkTool {
         val sourceFiles = sourceDir.walkTopDown().filter { it != sourceDir }.toList()
         var completed = false
         try {
-            ZipOutputStream(BufferedOutputStream(FileOutputStream(output))).use { zip ->
+            val counter = CountingOutputStream(BufferedOutputStream(FileOutputStream(output)))
+            ZipOutputStream(counter).use { zip ->
                 for (file in sourceFiles) {
                     val relativeName = file.relativeTo(sourceDir).invariantSeparatorsPath
                     if (signatureEntryName.matches(relativeName)) continue
@@ -183,7 +187,20 @@ object ApkTool {
                         zip.putNextEntry(entry)
                         zip.closeEntry()
                     } else if (file.isFile) {
-                        val entry = ZipEntry(relativeName).apply { time = file.lastModified() }
+                        val alignment = when {
+                            relativeName == "resources.arsc" -> 4
+                            relativeName.startsWith("lib/") && relativeName.endsWith(".so", true) -> 4096
+                            else -> 0
+                        }
+                        val entry = ZipEntry(relativeName).apply { time = file.lastModified().coerceAtLeast(315532800000L) }
+                        if (alignment > 0) {
+                            val checksum = crc32(file)
+                            entry.method = ZipEntry.STORED
+                            entry.size = file.length()
+                            entry.compressedSize = file.length()
+                            entry.crc = checksum
+                            entry.extra = alignmentPadding(counter.count, relativeName, alignment)
+                        }
                         zip.putNextEntry(entry)
                         BufferedInputStream(FileInputStream(file)).use { input ->
                             input.copyTo(zip)
@@ -269,6 +286,48 @@ object ApkTool {
         return signatures.map { signature ->
             "SHA-256:${sha256Hex(signature.toByteArray())}"
         }.distinct()
+    }
+
+    private fun crc32(file: File): Long {
+        val checksum = CRC32()
+        BufferedInputStream(FileInputStream(file)).use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                checksum.update(buffer, 0, count)
+            }
+        }
+        return checksum.value
+    }
+
+    private fun alignmentPadding(offset: Long, name: String, alignment: Int): ByteArray? {
+        val headerSize = 30L + name.toByteArray(Charsets.UTF_8).size
+        var padding = ((alignment - (offset + headerSize) % alignment) % alignment).toInt()
+        if (padding == 0) return null
+        if (padding < 4) padding += alignment
+        return ByteArray(padding).apply {
+            this[0] = 0x42
+            this[1] = 0x42
+            val payload = padding - 4
+            this[2] = (payload and 0xff).toByte()
+            this[3] = ((payload ushr 8) and 0xff).toByte()
+        }
+    }
+
+    private class CountingOutputStream(output: OutputStream) : FilterOutputStream(output) {
+        var count = 0L
+            private set
+
+        override fun write(value: Int) {
+            out.write(value)
+            count++
+        }
+
+        override fun write(buffer: ByteArray, offset: Int, length: Int) {
+            out.write(buffer, offset, length)
+            count += length
+        }
     }
 
     private fun sha256(file: File): String {

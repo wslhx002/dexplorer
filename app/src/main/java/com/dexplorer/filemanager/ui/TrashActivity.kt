@@ -55,9 +55,14 @@ class TrashActivity : ToolActivity() {
 
     private fun load() {
         lifecycleScope.launch {
-            entries = withContext(Dispatchers.IO) { manager.all() }
-            adapter.submit(entries.map { SimpleRow(it.id, File(it.originalPath).name, "${it.originalPath}\n删除于 ${formatTime(it.deletedAt)}", formatSize(it.size)) })
-            supportActionBar?.subtitle = "${entries.size} 项 · ${formatSize(entries.sumOf { it.size })}"
+            val result = withContext(Dispatchers.IO) { runCatching { manager.all() } }
+            result.onSuccess { items ->
+                entries = items
+                adapter.submit(entries.map { SimpleRow(it.id, File(it.originalPath).name, "${it.originalPath}\n删除于 ${formatTime(it.deletedAt)}", formatSize(it.size)) })
+                supportActionBar?.subtitle = "${entries.size} 项 · ${formatSize(entries.sumOf { it.size })}"
+            }.onFailure {
+                Toast.makeText(this@TrashActivity, it.message ?: "回收站索引读取失败", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
